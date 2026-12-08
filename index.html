@@ -513,7 +513,7 @@
         badgeDefault: 'Abschlussarbeit',
         research: 'Forschungsfrage',
         keywords: 'Keywords',
-        kwPh: 'Begriff eingeben, mit Enter übernehmen',
+        kwPh: 'Begriff eingeben und mit Enter übernehmen, oder Liste einfügen',
         supervisors: 'Betreuer / Betreuerinnen',
         supPh: 'Name eingeben, mit Enter übernehmen',
         secAbstract: 'Abstract',
@@ -576,7 +576,7 @@
         badgeDefault: 'Thesis',
         research: 'Research question',
         keywords: 'Keywords',
-        kwPh: 'Type a term and press Enter',
+        kwPh: 'Type a term and press Enter, or paste a list',
         supervisors: 'Supervisors',
         supPh: 'Type a name and press Enter',
         secAbstract: 'Abstract',
@@ -658,6 +658,17 @@
       const input   = $(inputId);
       let items = [];
 
+      // Eingefügte oder getippte Listen ("a, b; c" oder eine pro Zeile) in einzelne Einträge zerlegen.
+      // Was über maxItems hinausgeht, bleibt im Eingabefeld stehen, damit nichts unbemerkt verloren geht.
+      function addMany(text) {
+        const rest = [];
+        String(text || '').split(/[,;\n\r]+/).map(s => s.trim()).filter(Boolean).forEach(v => {
+          if (maxItems && items.length >= maxItems && !items.includes(v)) rest.push(v);
+          else add(v);
+        });
+        return rest.join(', ');
+      }
+
       function add(val) {
         val = val.trim().replace(/,$/, '');
         if (!val || (maxItems && items.length >= maxItems) || items.includes(val)) return;
@@ -675,19 +686,24 @@
       }
 
       input.addEventListener('keydown', e => {
-        if (e.key === 'Enter' || e.key === ',') {
+        if (e.key === 'Enter' || e.key === ',' || e.key === ';') {
           e.preventDefault();
-          add(input.value);
-          input.value = '';
+          input.value = addMany(input.value);
         } else if (e.key === 'Backspace' && !input.value && items.length) {
           wrapper.querySelectorAll('.tag')[items.length - 1].querySelector('.remove').click();
         }
       });
+      input.addEventListener('paste', e => {
+        const text = (e.clipboardData || window.clipboardData)?.getData('text') || '';
+        if (!/[,;\n\r]/.test(text)) return;            // einzelner Begriff: normal einfügen
+        e.preventDefault();
+        input.value = addMany(input.value + ',' + text);
+      });
       input.addEventListener('blur', () => {
-        if (input.value.trim()) { add(input.value); input.value = ''; }
+        if (input.value.trim()) input.value = addMany(input.value);
       });
 
-      return { getItems: () => [...items], load: arr => arr.forEach(add) };
+      return { getItems: () => [...items], load: arr => arr.forEach(addMany) };
     }
 
     function onTagsChanged() { updateCounts(); scheduleSave(); }
